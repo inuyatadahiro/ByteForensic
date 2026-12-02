@@ -1,6 +1,6 @@
-# TKoyu — 文件取证与报告防伪算法
+# ByteForensic — 文件取证与报告防伪算法
 
-两个独立算法组件，从 TKoyu Toolbox v2.4.0 中解耦出来，可脱离 Android 单独使用。
+两个独立算法组件，从 TKoyu Toolbox v2.4.0（旧名） 中解耦出来，可脱离 Android 单独使用。
 
 | 组件 | 语言 | 作用 |
 |---|---|---|
