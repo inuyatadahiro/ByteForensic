@@ -44,7 +44,8 @@ V4 是当前版本；V1–V3 保留用于历史报告复检。
 
 ## AGST
 
-`agst/` 下 11 个类，约 2,000 行：
+`agst/` 下 11 个类，约 2,000 行（jadx 反编译产物，是**参考实现**：依赖 App 内的 `EncryptionBoundaryMapper`、
+`TextForensics` 等类，不能单独编译，算法结构完整可读）：
 
 ```
 AgstCore              主流程：probeMode / fingerprint / scanBlocks / transcribe
