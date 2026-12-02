@@ -51,6 +51,7 @@
 | `agst/*.java` | AGST 参考实现，11 类 2,017 行 |
 | `tools/TK类目录.md` | 引擎类与函数对照表 |
 | `experimental/` | 培根与多字节 XOR 的参考实现（未移植） |
+| `docs/cipher-notes.md` | 上面两项移植到 Kotlin 的要点 |
 | **规则库** | 单独仓库：[byteforensic-rules](https://github.com/inuyatadahiro/byteforensic-rules) |
 
 ---
