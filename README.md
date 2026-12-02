@@ -1,84 +1,103 @@
-# ByteForensic — 文件取证与报告防伪算法
+# ByteForensic
 
-两个独立算法组件，从 TKoyu Toolbox v2.4.0（旧名） 中解耦出来，可脱离 Android 单独使用。
+**在本地读懂一个你不认识的二进制文件**：它是什么、从哪来、被谁改过、有没有被加密或隐藏。
 
-| 组件 | 语言 | 作用 |
-|---|---|---|
-| **TkrGhost** | Node / Kotlin | 把报告正文压成「光栅区」（32×32 块字符），任何一字节改动都会让整块图形变形，用于报告防篡改 |
-| **AGST** | Kotlin | 加密边界探测：块统计、lag 自相关、分块标注、异或差分分析，用来定位明文/密文交界与密钥周期 |
+纯离线，不联网，不上传。要 AI 解释时才需要联网——`bf-mcp` 把那一步接出去。
 
-## TkrGhost
+---
 
-`tkrghost/tkr_ghost.js`（753 行，无依赖）与 `tkrghost/TkrGhost.kt`（804 行，纯 JVM）逐位等价，
-64 位运算在 JS 侧全部用 `BigInt` 精确模拟。
+## 三条原则
+
+| 原则 | 含义 |
+|---|---|
+| **离线** | 格式识别、密码学分析、报告生成全部在本机完成。核心代码里不允许出现任何出站连接 |
+| **可验证** | 报告带 TkrGhost 光栅封印，一个字节的改动就会让整块图形变形。算法公开，任何人可独立复算 |
+| **AI 只解释不判定** | 所有机器判定必须可回溯到「规则命中 + 命中字段 + 哈希」。模型负责把链条翻译成人话，不负责下结论 |
+
+---
+
+## 能力
+
+### 已实现
+
+| 能力 | 说明 |
+|---|---|
+| **格式识别** | 12,697 个唯一格式名、25,368 条注册记录，按魔数 / 偏移 / 结构 / 扩展名四路判定 |
+| **来源溯源** | 9,349 条溯源规则：JPEG 生成器特征（3,348）、APK 构建与打包特征（1,621）、编译器与加壳目标（2,040） |
+| **文本密码分析** | 编码识别（Base64/Hex/URL/QP）、古典密码（凯撒/维吉尼亚/Atbash/摩斯）、哈希族、字符集与乱码模式 |
+| **XOR 还原** | 单字节与流式 XOR。**18 字节以上单键稳定还原**，12 字节降级为候选列表 |
+| **加密边界探测** | AGST：块统计、lag 自相关、分块标注、异或差分，定位明文/密文交界与密钥周期 |
+| **容器风险** | ZIP / RAR / 7z / PDF / Phar 结构风险、嵌套深度、可执行载荷 |
+| **IV 重用检测** | 同一密钥下 IV 重复导致的可解性 |
+| **ECB 透视** | 分组重复与内部结构可视化 |
+| **可见水印识别** | 豆包 / 即梦等 AI 生成水印模板匹配 |
+| **il2cpp 辅助** | 为 Unity 样本的 dump 与符号恢复提供结构化前置信息 |
+| **报告封印** | TkrGhost V4：1024 字符光栅 + 64 bit 时间锚 + 三级复检 |
+
+### 计划中
+
+- 音乐 / 视频 / 图片的 AI 溯源与隐写判别（实验性）
+- 多语种密码特征扩展（当前中文权重重，英文待加强）
+- V5 签名体系：Ed25519 自签 + 跨报告链
+
+---
+
+## 仓库结构
+
+| 路径 | 内容 |
+|---|---|
+| `tkrghost/tkr_ghost.js` | TkrGhost JS 实现，753 行，零依赖 |
+| `tkrghost/TkrGhost.kt` | TkrGhost Kotlin 实现，804 行，纯 JVM |
+| `agst/*.java` | AGST 参考实现，11 类 2,017 行 |
+| `tools/TK类目录.md` | 引擎类与函数对照表 |
+| **规则库** | 单独仓库：[byteforensic-rules](https://github.com/inuyatadahiro/byteforensic-rules) |
+
+---
+
+## 快速开始
+
+```bash
+git clone https://github.com/inuyatadahiro/ByteForensic
+cd ByteForensic
+node tkrghost/tkr_ghost.js      # 自检 23 项
+```
 
 ```js
 const G = require('./tkrghost/tkr_ghost.js');
 
-const body  = Buffer.from('报告正文…');
-const zone  = G.stampV4(body, 1700000000123n);  // 32 行字符画
-const err   = G.matchesV4(body, zone);          // null = 未被篡改
-const seal  = G.TkrSeal.verify(fileBytes);      // { valid, tailMatch, ghostError, version }
-
-G.selfTest();  // 23 项自检
+const body = Buffer.from('报告正文…');
+const zone = G.stampV4(body, 1700000000123n);  // 32 行字符画
+const err  = G.matchesV4(body, zone);          // null = 未被篡改
+const seal = G.TkrSeal.verify(bytes);          // { valid, tailMatch, ghostError, version }
 ```
 
-### 版本
+---
+
+## TkrGhost 版本
 
 | 版本 | 光栅区 | 做法 |
 |---|---|---|
-| V1 | 64 B | `h[0]` 决定段数（2..5）与填充值，段起点/长度取自哈希字节 |
-| V2 | 512 B | `FNV(h)` → `s2`/`s3`，3..10 段，段位置由移位抽取决定，填充取自掩码表 |
-| V3 | 518 字 | `seed = mix(SHA256(body), charCount, structVec)`，xorshift64\* 铺 512 字节后映射到 6 档字符，尾部追加 6 字锚点（区/位/值） |
-| V4 | 1024 字 | 8×8×8 魔方 → 64 轮随机旋层 + absorb 形成前向保密链 → 挤出 1024 → 置换 → 把 `tBirth` 的 64 bit 写进 64 个 LSB 位置 |
+| V1 | 64 B | 段数与填充取自哈希首字节 |
+| V2 | 512 B | FNV → 移位抽取段位置，掩码填充 |
+| V3 | 518 字 | xorshift64\* 铺 512 字节 + 6 字锚点 |
+| **V4** | **1024 字** | 8×8×8 魔方 → 64 轮旋层 absorb → 挤出 → 嵌入 64 bit 时间锚 |
 
-V4 是当前版本；V1–V3 保留用于历史报告复检。
+### 密钥政策
 
-### 密钥
+`V4_SECRET` 是这套方案**唯一的秘密**。仓库里放的是演示密钥，只能跑自检。
+生产环境必须自带 secret 并通过 `stampV4(body, tBirth, secret)` 传入——**密钥泄露等于防伪失效**。
 
-`V4_SECRET`（32 字节）是这套方案**唯一的秘密**：
+---
 
-- 仓库里放的是**演示密钥**，只能用来跑自检和本地实验；
-- 生产环境必须自带 secret，通过 `stampV4(body, tBirth, secret)` 传入；
-- 一旦生产密钥泄露，任何人都能伪造 V4 戳，防篡改即失效。
+## 已知边界
 
-## AGST
+1. `guardOk` 只认 `0x20..0x7E`，含中文的 body 恒为 `false`——设计如此。
+2. 短的纯英文样本（≤12 字节）单键还原不可靠，频率模型在 10 字母上基本失效。
+3. AES / DES / ChaCha20 等现代算法只做**识别**（点名到算法与模式），不承诺破解——密文与随机不可区分是设计目标，没有指纹可寻。
+4. 引擎主体（96 个类）尚未开源，本仓库只含 TkrGhost、AGST 与工具。
 
-`agst/` 下 11 个类，约 2,000 行（jadx 反编译产物，是**参考实现**：依赖 App 内的 `EncryptionBoundaryMapper`、
-`TextForensics` 等类，不能单独编译，算法结构完整可读）：
-
-```
-AgstCore              主流程：probeMode / fingerprint / scanBlocks / transcribe
-AgstAnalyzer          分析器入口
-AgstScale / AgstResult  刻度与结果模型
-FingerprintDatabase   指纹库
-BlockStat / ChunkLabel  分块统计与标注
-ModeGuess / XorDiffResult / FamilyIndex / FamilyHit  模式猜测与差分结果
-```
-
-核心量：块大小 16（AES 对齐）、lag 自相关、峰值检测、块标签、异或差分（共质数步长采样）、
-分块熵与显著度。
-
-## 测试
-
-```bash
-node tkrghost/tkr_ghost.js          # TkrGhost 自检 23 项
-python3 tools/verify_py.py          # Python 独立实现对拍
-```
-
-## 已知限制
-
-1. `guardOk` 只认 `0x20..0x7E`，含中文的 body 恒为 `false`——设计如此，不是 bug。
-2. App 端其余 96 个类暂未开源。
-3. 反编译源码不含原始注释与 gradle 工程壳。
-
-## 相关仓库
-
-| 仓库 | 内容 | 许可 |
-|---|---|---|
-| [ByteForensic](https://github.com/inuyatadahiro/ByteForensic) | 算法：TkrGhost、AGST | MIT |
-| [byteforensic-rules](https://github.com/inuyatadahiro/byteforensic-rules) | 规则库：29 个 YAML（格式 / 密码特征 / 语法 / 溯源） | CC BY-SA 4.0 |
+---
 
 ## 许可
 
-代码 MIT，见 [LICENSE](LICENSE)。规则库单独授权，见上表。
+代码 MIT。规则库 CC BY-SA 4.0，独立授权。
