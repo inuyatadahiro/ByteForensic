@@ -27,6 +27,7 @@
 | **文本密码分析** | 编码识别（Base64/Hex/URL/QP）、古典密码（凯撒/维吉尼亚/Atbash/摩斯）、哈希族、字符集与乱码模式 |
 | **XOR 还原** | 单字节与流式 XOR。**18 字节以上单键稳定还原**，12 字节降级为候选列表；样本变长后自动切卡方/重合指数，更快也更准 |
 | **加密边界探测** | AGST：块统计、lag 自相关、分块标注、异或差分，定位明文/密文交界与密钥周期 |
+| **扩散探针** | RSD：黑盒判断私有加密的等效轮数（1/2/3+/充分），直接给出能否用 RK/KPA 打 |
 | **容器风险** | ZIP / RAR / 7z / PDF / Phar 结构风险、嵌套深度、可执行载荷 |
 | **IV 重用检测** | 同一密钥下 IV 重复导致的可解性 |
 | **ECB 透视** | 分组重复与内部结构可视化 |
@@ -49,6 +50,7 @@
 | `tkrghost/tkr_ghost.js` | TkrGhost JS 实现，753 行，零依赖 |
 | `tkrghost/TkrGhost.kt` | TkrGhost Kotlin 实现，804 行，纯 JVM |
 | `agst/*.java` | AGST 参考实现，11 类 2,017 行 |
+| `rsd/RSD.java` | RSD 扩散探针，360 行 |
 | `tools/TK类目录.md` | 引擎类与函数对照表 |
 | `experimental/` | 培根与多字节 XOR 的参考实现（未移植） |
 | `docs/cipher-notes.md` | 上面两项移植到 Kotlin 的要点 |
