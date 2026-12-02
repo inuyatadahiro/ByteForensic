@@ -69,9 +69,16 @@ python3 tools/verify_py.py          # Python 独立实现对拍
 ## 已知限制
 
 1. `guardOk` 只认 `0x20..0x7E`，含中文的 body 恒为 `false`——设计如此，不是 bug。
-2. 规则库（29 个 YAML，约 40 MB）与 App 端 96 个类暂未开源，视作者决定。
+2. App 端其余 96 个类暂未开源。
 3. 反编译源码不含原始注释与 gradle 工程壳。
+
+## 相关仓库
+
+| 仓库 | 内容 | 许可 |
+|---|---|---|
+| [ByteForensic](https://github.com/inuyatadahiro/ByteForensic) | 算法：TkrGhost、AGST | MIT |
+| [byteforensic-rules](https://github.com/inuyatadahiro/byteforensic-rules) | 规则库：29 个 YAML（格式 / 密码特征 / 语法 / 溯源） | CC BY-SA 4.0 |
 
 ## 许可
 
-待定（作者未选择）。
+代码 MIT，见 [LICENSE](LICENSE)。规则库单独授权，见上表。
